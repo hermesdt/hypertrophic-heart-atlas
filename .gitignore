@@ -1,0 +1,42 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# R
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+renv/library/
+renv/local/
+renv/cellar/
+renv/staging/
+
+# Large data + outputs (keep folder structure via .gitkeep)
+reproduction/data/*
+!reproduction/data/.gitkeep
+reinterpretation/data/*
+!reinterpretation/data/.gitkeep
+*.h5ad
+*.h5
+*.rds
+*.RDS
+*.loom
+*.mtx
+*.mtx.gz
+
+# Paper itself is copyrighted — keep the PDF and its full-text conversion out of git.
+# Regenerate locally from the PDF with docling (see CLAUDE.md "Paper tooling").
+paper/*.pdf
+paper/markdown/
+
+# Notebook/IDE
+.ipynb_checkpoints/
+.DS_Store
