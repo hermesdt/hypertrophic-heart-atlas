@@ -1,0 +1,17 @@
+Figure statistics — reproduction of Nicin et al. 2022
+ generated 2026-06-21 17:33:05 
+
+== Fig 1c: CM 'disease score' (sum of 10 hypertrophy genes), per-CELL t-test == 
+  hca mean=12.001  aort_sten mean=20.954  p=0.000e+00 
+  NOTE: per-cell t-test treats 45k cells as independent (pseudoreplication) -> 
+        p-values are not trustworthy; reinterpretation track addresses this.
+ 
+== Fig 1i (VEGFA): VEGFA mean expression per patient, t-test (n_hca=14, n_AS=5) == 
+  hca mean=1.2562  aort_sten mean=4.9162  p=0.0000  (sound: patient-level, not per-cell)
+ 
+== Fig 1i (VEGFB): VEGFB mean expression per patient, t-test (n_hca=14, n_AS=5) == 
+  hca mean=0.6485  aort_sten mean=0.3305  p=0.0185  (sound: patient-level, not per-cell)
+ 
+== Fig 3h (EPHB1): EPHB1 mean expression per patient, t-test (n_hca=14, n_AS=5) == 
+  hca mean=1.3318  aort_sten mean=0.0092  p=0.0000  (sound: patient-level, not per-cell)
+ 

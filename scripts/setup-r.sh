@@ -1,42 +1,40 @@
 #!/usr/bin/env bash
-# Reproducible R toolchain setup for this project.
+# Reproducible R toolchain setup (macOS).
 #
-# Installs R 4.3.3 via asdf, built from source. The recipe below is what it took
-# to get R to compile on an Apple-Silicon Mac with Homebrew + an active conda env;
-# see CLAUDE.md "Build recipe" for the full backstory.
+# We use the OFFICIAL CRAN R (Homebrew *cask* `r`), NOT asdf or the Homebrew
+# *formula* `r`. Why: both asdf-R and the formula build R from source, which reports
+# pkgType="source" and ships no R.framework — so CRAN macOS binaries (sp, Matrix,
+# igraph, Seurat, ...) install but fail to load (they link the official R.framework
+# libR.dylib). The official cask provides R.framework, so binaries just work.
 #
-# Prerequisites: asdf (with the `r` plugin), Homebrew. On Linux/CI you likely do
-# NOT need most of these env vars — they fix macOS/Homebrew header & curl discovery.
+# The cask install writes to /Library/Frameworks and needs admin rights, so it can't
+# run unattended — run it yourself once:  brew install --cask r
+# (If the Homebrew *formula* r is linked and shadows the cask R, run: brew unlink r)
 #
-# Usage:  ./scripts/setup-r.sh
+# Usage:  ./scripts/setup-r.sh        (verifies the toolchain; installs nothing privileged)
 set -euo pipefail
 
-R_VERSION="4.3.3"   # keep in sync with .tool-versions (plugin name is lowercase `r`)
-
-command -v asdf >/dev/null || { echo "ERROR: asdf not found"; exit 1; }
-asdf plugin list 2>/dev/null | grep -qx r || asdf plugin add r
-
-if asdf list r 2>/dev/null | tr -d ' *' | grep -qx "$R_VERSION"; then
-  echo "R $R_VERSION already installed via asdf."
-else
-  if [[ "$(uname -s)" == "Darwin" ]] && command -v brew >/dev/null; then
-    echo "macOS: configuring Homebrew curl + build flags for the source build..."
-    brew list curl >/dev/null 2>&1 || brew install curl       # conda's curl-config fails R's https test
-    CURL_PREFIX="$(brew --prefix curl)"
-    export PATH="$CURL_PREFIX/bin:$PATH"                       # prefer Homebrew curl over miniforge's
-    export R_EXTRA_CONFIGURE_OPTIONS="--without-x"             # no X11 on macOS; use quartz/cairo
-    export CPPFLAGS="-I$CURL_PREFIX/include -I/opt/homebrew/include -I/opt/homebrew/opt/xz/include -I/opt/homebrew/opt/readline/include -I/opt/homebrew/opt/pcre2/include"
-    export LDFLAGS="-L$CURL_PREFIX/lib -L/opt/homebrew/lib -L/opt/homebrew/opt/xz/lib -L/opt/homebrew/opt/readline/lib -L/opt/homebrew/opt/pcre2/lib"
-    export PKG_CONFIG_PATH="$CURL_PREFIX/lib/pkgconfig:/opt/homebrew/lib/pkgconfig:/opt/homebrew/share/pkgconfig:/opt/homebrew/opt/xz/lib/pkgconfig:/opt/homebrew/opt/libtiff/lib/pkgconfig"
-  fi
-  echo "Building R $R_VERSION (this takes ~20-40 min from source)..."
-  asdf install r "$R_VERSION"
+if ! command -v R >/dev/null; then
+  echo "ERROR: no R on PATH. Install the official CRAN R first (needs your password):"
+  echo "    brew install --cask r"
+  echo "Then re-run this script."
+  exit 1
 fi
 
-asdf reshim r
-echo
-echo "R is ready:"; R --version | head -2
+echo "R found:"; R --version | head -2
+RHOME="$(Rscript -e 'cat(R.home())')"
+PKGTYPE="$(Rscript -e 'cat(.Platform$pkgType)')"
+echo "R.home : $RHOME"
+echo "pkgType: $PKGTYPE"
+
+case "$RHOME" in
+  /Library/Frameworks/R.framework/*) : ;;  # official build — good
+  *) echo "WARNING: this R is not the official R.framework build ($RHOME)."
+     echo "         CRAN macOS binaries may fail to load. Prefer 'brew install --cask r'"
+     echo "         and 'brew unlink r' if the Homebrew formula is shadowing it." ;;
+esac
+
 echo "Verifying https-capable libcurl inside R..."
 Rscript -e 'stopifnot(capabilities("libcurl")); cat("libcurl", libcurlVersion(), "OK\n")'
 echo
-echo "Next: install R packages with  ./scripts/setup-r-packages.R"
+echo "Next: install R packages with  Rscript scripts/setup-r-packages.R"

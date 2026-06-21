@@ -20,14 +20,17 @@ decisions, and the detailed build backstory live in **[`CLAUDE.md`](CLAUDE.md)**
 
 ## Reproduce the environment
 
-Tooling expected: [`asdf`](https://asdf-vm.com/) (with the `r` plugin), Homebrew (macOS),
-[`uv`](https://github.com/astral-sh/uv). Run from the repo root:
+Tooling expected: Homebrew (macOS), [`uv`](https://github.com/astral-sh/uv). Run from the
+repo root:
 
 ```sh
-# 1. R toolchain — installs R 4.3.3 via asdf (source build, ~20-40 min first time)
-./scripts/setup-r.sh
+# 1. R — official CRAN R (R.framework, so CRAN binaries load). Needs your password.
+#    Use the *cask*, not the Homebrew formula or asdf (those are source builds that
+#    can't load binaries — see CLAUDE.md "Environment").
+brew install --cask r
+./scripts/setup-r.sh                 # verify the toolchain
 
-# 2. R packages — Seurat 4.x + deps into a project-local renv library
+# 2. R packages — Seurat 5.x + deps into a project-local renv library
 Rscript scripts/setup-r-packages.R
 
 # 3. Data — downloads E-MTAB-11268 into reproduction/data/ (542 MB, checksum-verified, gitignored)

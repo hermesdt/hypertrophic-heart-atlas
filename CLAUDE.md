@@ -59,8 +59,11 @@ reinterpretation** done mostly in Python.
   the object ourselves).
 - **Consequence for the R env:** exact **Seurat 4.0.2 is unnecessary** — the integration
   step isn't rerunnable anyway, and the saved object already holds the clusters/embeddings/
-  normalized data. Any Seurat **4.x** (e.g. 4.4.0) loads the v4 object and reproduces the
-  figure-level numbers identically. Pin Seurat 4.x via `renv`, not 4.0.2-from-source.
+  normalized data. We install the **current Seurat (5.x)**, which loads the deposited v4
+  object via `UpdateSeuratObject()`; figure-level numbers reproduce identically. Only the two
+  panels that *recompute* (CM subclustering, marker DE) may differ trivially vs. Seurat 4.
+  Figure code uses version-robust accessors (`GetAssayData(..., layer="data")`, not
+  `@assays$RNA@data`).
 - **Methods vs. actual code mismatch:** the paper's Methods list DoubletFinder, rstatix and
   Metascape, but the public R code does **not** use them. The real figure stats are plain
   `t.test()` on per-patient means (n≈5) + `FindAllMarkers(test.use="bimod")`, with a
@@ -78,12 +81,12 @@ defensible choices (e.g. rank-based / permutation / bootstrap approaches by defa
 .
 ├── CLAUDE.md              # this file — keep updated as structure/decisions change
 ├── README.md              # human-facing quickstart (env reproduction steps)
-├── .tool-versions         # asdf: pins R 4.3.3
-├── .python-version        # 3.10 (uv)
+├── .python-version        # 3.10 (uv)   [no .tool-versions: R is official cask, not asdf]
 ├── pyproject.toml         # Python deps (uv-managed)
+├── renv.lock              # R package pin (Seurat 5.x + deps); tracked
 ├── scripts/               # one-command reproducibility
-│   ├── setup-r.sh         #   build R 4.3.3 via asdf (macOS build recipe baked in)
-│   ├── setup-r-packages.R #   renv: Seurat 4.x + figure-repro deps
+│   ├── setup-r.sh         #   verify official CRAN R (cask) toolchain
+│   ├── setup-r-packages.R #   renv lib + Seurat 5.x via base binary install
 │   └── download-data.sh   #   fetch + checksum E-MTAB-11268 into reproduction/data/
 ├── docs/                  # learning material (concepts-to-understand.md)
 ├── paper/                 # PDF (gitignored) + markdown/ readable conversion
@@ -103,30 +106,24 @@ defensible choices (e.g. rank-based / permutation / bootstrap approaches by defa
 
 ## Environment
 
-- **R 4.3.3** via asdf (`.tool-versions`), built from source by the asdf R plugin.
-  - Why not the paper's exact R 4.1.x: R 4.1.3 fails to build on this Apple-Silicon Mac
-    because its `configure` rejects the system's **libcurl 8.x** (the libcurl-8 fix only
-    exists in R 4.3.0+). Reproduction fidelity comes from package versions (Seurat 4.0.2
-    etc., pinned via `renv`), not the R patch version — R 4.1 vs 4.3 doesn't change the
-    single-cell numerics — so we bumped R rather than fight the build.
-  - **Build recipe** (macOS / Apple Silicon, Homebrew). Several env vars are required or
-    the source build fails:
-    ```sh
-    brew install curl                      # conda's curl-config fails R's https test
-    CURL_PREFIX="$(brew --prefix curl)"
-    export PATH="$CURL_PREFIX/bin:$PATH"    # use Homebrew curl, not miniforge's
-    export R_EXTRA_CONFIGURE_OPTIONS="--without-x"   # no X11 on macOS; use quartz/cairo
-    export CPPFLAGS="-I$CURL_PREFIX/include -I/opt/homebrew/include -I/opt/homebrew/opt/xz/include -I/opt/homebrew/opt/readline/include -I/opt/homebrew/opt/pcre2/include"
-    export LDFLAGS="-L$CURL_PREFIX/lib -L/opt/homebrew/lib -L/opt/homebrew/opt/xz/lib -L/opt/homebrew/opt/readline/lib -L/opt/homebrew/opt/pcre2/lib"
-    export PKG_CONFIG_PATH="$CURL_PREFIX/lib/pkgconfig:/opt/homebrew/lib/pkgconfig:/opt/homebrew/share/pkgconfig:/opt/homebrew/opt/xz/lib/pkgconfig:/opt/homebrew/opt/libtiff/lib/pkgconfig"
-    asdf install R 4.3.3
-    ```
-  - Failures hit (in order) while getting this to build: X11 headers → `--without-x`;
-    `liblzma`/`pcre2` headers → Homebrew CPPFLAGS/LDFLAGS; libcurl 8 rejected by R 4.1.3
-    → bump to 4.3.3; conda's `curl-config` failing the https test → install + prefer
-    Homebrew curl.
+- **R: official CRAN R (Homebrew *cask* `r`, currently 4.6.0)** — installed with
+  `brew install --cask r` (needs admin/password; can't run unattended). This is the
+  R.framework build, so CRAN macOS binaries load. Run `./scripts/setup-r.sh` to verify.
+  - **Why not asdf / Homebrew-formula R:** both build R *from source* → `pkgType="source"`,
+    no R.framework, so CRAN binaries (sp, Matrix, igraph, Seurat…) install but fail to load
+    (they link the official framework's `libR.dylib`). And source-*compiling* that stack
+    failed here because the active **conda (miniforge) base env** pollutes the toolchain
+    (igraph→conda libxml2, curl load errors). The official cask sidesteps all of it.
+  - We removed the asdf `r` plugin and `brew unlink r`'d the Homebrew formula so the cask R
+    is the default `R`. (Reverse the formula with `brew link r` if ever needed.)
+  - **Dead-end history** (for future-me, don't repeat): tried asdf source-build R 4.1.3
+    (fails: libcurl-8 rejected) → 4.3.3 (builds with `--without-x` + Homebrew
+    CPPFLAGS/LDFLAGS + Homebrew curl) → but then CRAN binaries won't load (no framework)
+    and source-compiles fail (conda). Net: don't use asdf/formula R for Seurat on macOS.
 - **Python 3.10** via `uv`. Reinterpretation track will use scanpy/anndata-style tooling
   (to be added to `pyproject.toml` when that track starts).
+- Note: a **conda/miniforge base env is active** in the login shell — harmless for binary
+  R installs, but it's what broke every source-build attempt.
 
 ### Paper tooling (skills available)
 Reusable skills for working with papers live at
@@ -141,12 +138,11 @@ Reusable skills for working with papers live at
 ### Common commands
 ```sh
 # One-command reproduction (see README.md):
-./scripts/setup-r.sh            # R 4.3.3 via asdf (build recipe baked in)
-Rscript scripts/setup-r-packages.R   # renv: Seurat 4.x + deps
+brew install --cask r           # one-time, needs your password (official R.framework)
+./scripts/setup-r.sh            # verify the R toolchain
+Rscript scripts/setup-r-packages.R   # renv lib + Seurat 5.x (binaries)
 ./scripts/download-data.sh      # E-MTAB-11268 → reproduction/data/ (checksum-verified)
 uv sync                         # Python env (track 2)
-
-asdf current r                  # confirm 4.3.3 active; plugin name is lowercase `r`
 ```
 Git hygiene: `reproduction/data/*` and `*.rds`/`*.h5ad` are gitignored; the 542 MB object
 is never tracked — re-fetch via `download-data.sh`. `renv.lock` IS tracked (the pin).
@@ -167,6 +163,10 @@ is never tracked — re-fetch via `download-data.sh`. `renv.lock` IS tracked (th
 - 2026-06-21: Added `scripts/` (setup-r.sh, setup-r-packages.R, download-data.sh) + README
   for one-command env reproduction. Confirmed the 542 MB `.rds` is gitignored (dry-run shows
   only `.gitkeep` placeholders would be committed).
+- 2026-06-21: **R toolchain pivot.** Discovered asdf/Homebrew-formula R (both source builds)
+  can't load CRAN macOS binaries (no R.framework), and source-compiling Seurat fails due to
+  the active conda env. Switched to **official CRAN R (cask, 4.6.0)**: removed asdf `r`
+  plugin, `brew unlink r`, deleted `.tool-versions`. Scripts/README/this file updated.
 - 2026-06-21: Paper converted to markdown via docling + cleaned →
   `paper/markdown/nicin2022_hypertrophic_heart_atlas.md`. Verified Data/Code availability:
   data = ArrayExpress E-MTAB-11268 (+ Litvinuková healthy ref); code =

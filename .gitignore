@@ -37,6 +37,10 @@ reinterpretation/data/*
 paper/*.pdf
 paper/markdown/
 
+# Generated figures (regenerable via reproduction/R/01_figures.R; keep dir + results text)
+reproduction/figures/*.png
+reinterpretation/figures/*.png
+
 # Notebook/IDE
 .ipynb_checkpoints/
 .DS_Store
