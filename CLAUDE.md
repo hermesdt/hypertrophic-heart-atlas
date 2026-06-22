@@ -148,6 +148,11 @@ Git hygiene: `reproduction/data/*` and `*.rds`/`*.h5ad` are gitignored; the 542 
 is never tracked — re-fetch via `download-data.sh`. `renv.lock` IS tracked (the pin).
 
 ## Status / decisions log
+- 2026-06-21: **Reproduction track works.** Official CRAN R 4.6.0 + Seurat 5.5.0 (renv).
+  `reproduction/R/01_figures.R` loads the deposited object and regenerates Fig 1/3/4.
+  Headline result reproduced: CM EPHB1 healthy 1.33 → AS 0.009 (per-patient p<1e-4);
+  VEGFA up, VEGFB down, disease score up. Stats in `reproduction/results/figure_stats.txt`.
+  Commits: 0b332a5 (scaffold), 17adf51 (repro + R pivot).
 - 2026-06-21: Project scaffolded. Two-track structure created
   (`reproduction/` = R, `reinterpretation/` = Python).
 - 2026-06-21: Paper PDF downloaded to `paper/nicin2022_hypertrophic_heart_atlas.pdf`
